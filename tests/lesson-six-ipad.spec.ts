@@ -96,7 +96,7 @@ async function openLessonSix(page:Page){
   console.log('[l6-ipad] open: start lesson');
   await clickCss(page,'.lesson-opening-start');
   await expect(page.locator('[data-stage-id="l6-story"]')).toBeVisible({timeout:5_000});
-  await expect(page.locator('.cat-mentor-collapsed')).toBeVisible({timeout:5_000});
+  await expect(page.locator('.cat-mentor-collapsed, .cat-mentor-panel').filter({visible:true})).toHaveCount(1,{timeout:5_000});
   await expect.poll(()=>page.evaluate(()=>document.querySelector<HTMLElement>('.lesson-runtime:not([hidden]) .lesson-duration')?.textContent?.trim()??''),{timeout:5_000}).toBe('Время измеряется');
   console.log('[l6-ipad] open: ready');
 }

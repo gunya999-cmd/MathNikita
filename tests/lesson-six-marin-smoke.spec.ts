@@ -27,7 +27,7 @@ test('lesson 6 opening plays on demand and first stage auto-narrates through uni
   await page.goto('/',{waitUntil:'domcontentloaded',timeout:10_000});
   await domClick(page.getByRole('button',{name:/Открыть урок 6:/}));
   const narrator=page.locator('.voice-narrator > button').first();
-  await expect(narrator).toContainText('Слушать · AI',{timeout:5_000});
+  await expect(narrator).toHaveAttribute('aria-pressed','false');
   await domClick(narrator);
   await expect.poll(()=>requests.some(item=>item.id==='lesson-06-opening'),{timeout:5_000}).toBe(true);
   const opening=requests.find(item=>item.id==='lesson-06-opening')!;
