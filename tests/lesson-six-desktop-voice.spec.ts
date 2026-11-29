@@ -94,14 +94,17 @@ test('lesson 6 desktop mandatory practice avoids mentor speculation and caches o
   const task=page.locator('[data-practice-task="l6-source-47"]');await expect(task).toBeVisible({timeout:8_000});
   await expect.poll(()=>requests.filter(item=>item.id==='lesson-06-practice-l6-source-47').length,{timeout:6_000}).toBe(1);
   await page.waitForTimeout(500);
-  expect(requests.filter(item=>item.id.startsWith('mentor-practice-6-l6-source-47-')).length).toBe(0);
+  const visibleStatus='mentor-practice-6-l6-source-47-status-idle-0';
+  await expect.poll(()=>requests.filter(item=>item.id===visibleStatus).length).toBe(1);
+  expect(requests.filter(item=>item.id.startsWith('mentor-practice-6-l6-source-47-')&&item.id!==visibleStatus)).toHaveLength(0);
+  await domClick(task.getByRole('button',{name:'Включить озвучку Пифагора'}));
   const practiceActions=task.locator('.practice-pythagoras-actions');
-  await expectOnDemandThenCached(page,requests,practiceActions.getByRole('button').filter({hasText:'Подсказка'}),'mentor-practice-6-l6-source-47-hint');
-  await expectOnDemandThenCached(page,requests,practiceActions.getByRole('button').filter({hasText:'Объясни иначе'}),'mentor-practice-6-l6-source-47-different');
-  await expectOnDemandThenCached(page,requests,practiceActions.getByRole('button').filter({hasText:'Дай пример'}),'mentor-practice-6-l6-source-47-example');
-  await expectOnDemandThenCached(page,requests,practiceActions.getByRole('button').filter({hasText:'Почему так?'}),'mentor-practice-6-l6-source-47-why');
+  await expectOnDemandThenCached(page,requests,practiceActions.getByRole('button').filter({hasText:'Подсказка'}),'mentor-practice-6-l6-source-47-hint-idle-0');
+  await expectOnDemandThenCached(page,requests,practiceActions.getByRole('button').filter({hasText:'Объясни иначе'}),'mentor-practice-6-l6-source-47-different-idle-0');
+  await expectOnDemandThenCached(page,requests,practiceActions.getByRole('button').filter({hasText:'Дай пример'}),'mentor-practice-6-l6-source-47-example-idle-0');
+  await expectOnDemandThenCached(page,requests,practiceActions.getByRole('button').filter({hasText:'Почему так?'}),'mentor-practice-6-l6-source-47-why-idle-0');
   const narratorPlaysBefore=await audioPlays(page);const narratorCalls=requests.filter(item=>item.id==='lesson-06-practice-l6-source-47').length;
-  const voiceButton=task.locator('.extended-practice-voice button');await expect(voiceButton).toContainText('▶ Озвучить задание',{timeout:1_500});
+  const voiceButton=task.locator('.extended-practice-voice button');await expect(voiceButton).toHaveAttribute('aria-pressed','false');
   await domClick(voiceButton);await expect.poll(()=>audioPlays(page),{timeout:700}).toBeGreaterThan(narratorPlaysBefore);expect(requests.filter(item=>item.id==='lesson-06-practice-l6-source-47').length).toBe(narratorCalls);
   const audit=await page.evaluate(()=>(window as unknown as {__lessonSixDesktopVoiceAudit:{systemSpeech:number}}).__lessonSixDesktopVoiceAudit);expect(audit.systemSpeech).toBe(0);
 });
@@ -112,7 +115,7 @@ test('lesson 6 desktop narrates all 6 practice stages from a warmed Sulafat clip
     requests.length=0;await setMainStage(page,stage.index);await page.reload({waitUntil:'domcontentloaded'});await openLessonSix(page);
     const scope=page.locator(`[data-stage-id="${stage.id}"]`);await expect(scope).toBeVisible({timeout:6_000});const id=`lesson-06-stage-${stage.id}`;
     await expect.poll(()=>requests.filter(item=>item.id===id).length,{timeout:6_000}).toBe(1);const narration=requests.find(item=>item.id===id)!;expect(narration.version).toBe('ru-teacher-gemini-sulafat-v2');expect(narration.text.length).toBeGreaterThan(25);expect(narration.text).toContain(studioNarrationText(await scope.locator('.activity-area h3').innerText()));
-    const narratorButton=page.locator('.voice-narrator > button').first();await expect(narratorButton).toContainText('Слушать · AI',{timeout:3_000});
+    const narratorButton=page.locator('.voice-narrator > button').first();await expect(narratorButton).toHaveAttribute('aria-pressed','false');
     const playsBefore=await audioPlays(page);const callsBefore=requests.filter(item=>item.id===id).length;
     await domClick(narratorButton);await expect.poll(()=>audioPlays(page),{timeout:1_000}).toBeGreaterThan(playsBefore);expect(requests.filter(item=>item.id===id).length).toBe(callsBefore);
   }
@@ -120,15 +123,15 @@ test('lesson 6 desktop narrates all 6 practice stages from a warmed Sulafat clip
 });
 
 test('lesson 6 desktop auto-narrates all 20 mandatory practice tasks with one shared TTS request each',async({page})=>{
-  test.setTimeout(120_000);const requests:NarrationRequest[]=[];const practice=extendedPracticeByLesson[6];await installVoiceMocks(page);await routeNarration(page,requests);await page.goto('/',{waitUntil:'domcontentloaded',timeout:10_000});
+  test.setTimeout(120_000);const requests:NarrationRequest[]=[];const practice=extendedPracticeByLesson[6];await installVoiceMocks(page);await page.addInitScript(()=>localStorage.setItem('mathnikita-lesson-voice-enabled-v1','1'));await routeNarration(page,requests);await page.goto('/',{waitUntil:'domcontentloaded',timeout:10_000});
   for(let index=0;index<practice.tasks.length;index+=1){
     const taskData=practice.tasks[index];requests.length=0;await setMandatoryPracticeIndex(page,index);await page.reload({waitUntil:'domcontentloaded'});await openLessonSix(page);
     const task=page.locator(`[data-practice-task="${taskData.id}"]`);await expect(task).toBeVisible({timeout:7_000});const id=`lesson-06-practice-${taskData.id}`;
     await expect.poll(()=>requests.filter(item=>item.id===id).length,{timeout:6_000}).toBe(1);const narration=requests.find(item=>item.id===id)!;expect(narration.version).toBe('ru-teacher-gemini-sulafat-v2');expect(narration.text).toBe(studioNarrationText(practiceNarrationText(taskData,index,practice.tasks.length)));
-    await expect.poll(()=>audioPlays(page),{timeout:5_000,message:`auto narration must actually play for ${taskData.id}`}).toBeGreaterThan(1);
-    const voiceButton=task.locator('.extended-practice-voice button');await expect(voiceButton).toContainText('▶ Озвучить задание',{timeout:2_500});
+    await expect.poll(()=>audioPlays(page),{timeout:5_000,message:`auto narration must actually play for ${taskData.id}`}).toBeGreaterThan(0);
+    const voiceButton=task.locator('.extended-practice-voice button');await expect(voiceButton).toHaveAttribute('aria-pressed','true');
     const callsBefore=requests.filter(item=>item.id===id).length;const playsBefore=await audioPlays(page);
-    await domClick(voiceButton);await expect.poll(()=>audioPlays(page),{timeout:1_000,message:`manual replay must start for ${taskData.id}`}).toBeGreaterThan(playsBefore);await page.waitForTimeout(150);expect(requests.filter(item=>item.id===id).length).toBe(callsBefore);
+    await domClick(voiceButton);await expect(voiceButton).toHaveAttribute('aria-pressed','false');await domClick(voiceButton);await expect.poll(()=>audioPlays(page),{timeout:1_000,message:`manual replay must start for ${taskData.id}`}).toBeGreaterThan(playsBefore);await page.waitForTimeout(150);expect(requests.filter(item=>item.id===id).length).toBe(callsBefore);
   }
   const audit=await page.evaluate(()=>(window as unknown as {__lessonSixDesktopVoiceAudit:{systemSpeech:number}}).__lessonSixDesktopVoiceAudit);expect(audit.systemSpeech).toBe(0);
 });

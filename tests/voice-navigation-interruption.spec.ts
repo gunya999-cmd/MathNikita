@@ -43,6 +43,7 @@ async function installAudit(page:Page){
     }
     Object.defineProperty(window,'Audio',{configurable:true,writable:true,value:MockAudio});
     (window as unknown as {__voiceInterruptAudit:AuditState}).__voiceInterruptAudit=audit;
+    localStorage.setItem('mathnikita-lesson-voice-enabled-v1','1');
     localStorage.setItem('mathnikita-voice-settings-v4',JSON.stringify({engine:'studio',rate:.94}));
     localStorage.setItem('mathnikita-mentor-auto-guide','false');
   });
@@ -169,8 +170,9 @@ test('Pythagoras is cut off immediately and the next mandatory task becomes the 
   await page.evaluate(({lessonNumber,stageIndex})=>window.dispatchEvent(new CustomEvent('mathnikita-go-to-stage',{detail:{lessonNumber,stageIndex}})),{lessonNumber,stageIndex:total-1});
   await expect(page.locator('.extended-practice[data-practice-task]')).toHaveAttribute('data-practice-task',first.id);
   await waitForEvent(page,'play',practiceNarrationId(lessonNumber,first));
+  await page.getByRole('button',{name:'Включить озвучку Пифагора'}).click();
   await page.getByRole('button',{name:'✦ Подсказка'}).click();
-  const mentorId=`mentor-practice-${lessonNumber}-${safeToken(first.id)}-hint`;
+  const mentorId=`mentor-practice-${lessonNumber}-${safeToken(first.id)}-hint-idle-0`;
   await waitForEvent(page,'play',mentorId);
   await solveTask(page,first);
   await clearAudit(page);

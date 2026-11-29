@@ -45,6 +45,7 @@ async function installVoiceAudit(page:Page){
     }
     Object.defineProperty(window,'Audio',{configurable:true,writable:true,value:MockAudio});
     (window as unknown as {__practiceHardAudit:VoiceAudit}).__practiceHardAudit=audit;
+    localStorage.setItem('mathnikita-lesson-voice-enabled-v1','1');
     localStorage.setItem('mathnikita-voice-settings-v4',JSON.stringify({engine:'studio',rate:.94}));
     localStorage.setItem('mathnikita-mentor-auto-guide','false');
   });

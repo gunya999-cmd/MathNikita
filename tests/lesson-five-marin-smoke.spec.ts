@@ -36,13 +36,14 @@ test('lesson 5 opening is on-demand and first stage auto-narrates through unifie
   test.setTimeout(35_000);const requests:NarrationRequest[]=[];await installStudioMocks(page);await routeStudioStatus(page);
   await page.route('**/api/narration',async route=>{requests.push(route.request().postDataJSON() as NarrationRequest);await route.fulfill({status:200,contentType:'audio/wav',body:'RIFF-mock-audio'})});
   await page.goto('/',{waitUntil:'domcontentloaded',timeout:10_000});await domClick(page.getByRole('button',{name:/Открыть урок 5:/}));
-  const narrator=page.locator('.voice-narrator > button').first();await expect(narrator).toContainText('Слушать · AI',{timeout:5_000});
-  expect(requests.filter(item=>item.id==='lesson-05-opening').length).toBe(0);
+  const narrator=page.locator('.voice-narrator > button').first();await expect(narrator).toHaveAttribute('aria-pressed','false');
+  await expect.poll(()=>requests.filter(item=>item.id==='lesson-05-opening').length).toBe(1);
+  expect(await audioPlays(page)).toBe(0);
   const openingPlays=await audioPlays(page);await domClick(narrator);
   await expect.poll(()=>requests.filter(item=>item.id==='lesson-05-opening').length,{timeout:5_000}).toBe(1);
   await expect.poll(()=>audioPlays(page),{timeout:5_000}).toBeGreaterThan(openingPlays);
   const opening=requests.find(item=>item.id==='lesson-05-opening')!;expect(opening.version).toBe('ru-teacher-gemini-sulafat-v2');expect(opening.text).toContain('Десятичная запись');
-  await page.waitForTimeout(140);const openingCalls=requests.filter(item=>item.id==='lesson-05-opening').length;const replayPlays=await audioPlays(page);await domClick(narrator);await expect.poll(()=>audioPlays(page),{timeout:700}).toBeGreaterThan(replayPlays);expect(requests.filter(item=>item.id==='lesson-05-opening').length).toBe(openingCalls);
+  await page.waitForTimeout(140);const openingCalls=requests.filter(item=>item.id==='lesson-05-opening').length;const replayPlays=await audioPlays(page);await domClick(narrator);await expect(narrator).toHaveAttribute('aria-pressed','false');await domClick(narrator);await expect.poll(()=>audioPlays(page),{timeout:700}).toBeGreaterThan(replayPlays);expect(requests.filter(item=>item.id==='lesson-05-opening').length).toBe(openingCalls);
   await page.waitForTimeout(140);await startLessonFromDom(page);await expect(page.locator('[data-stage-id="l5-story"]')).toBeVisible({timeout:5_000});await expect.poll(()=>requests.some(item=>item.id==='lesson-05-stage-l5-story'),{timeout:5_000}).toBe(true);
   const stage=requests.find(item=>item.id==='lesson-05-stage-l5-story')!;expect(stage.version).toBe('ru-teacher-gemini-sulafat-v2');expect(stage.text).toMatch(/[А-Яа-яЁё]/);
   const audit=await page.evaluate(()=>(window as unknown as {__lessonFiveVoiceAudit:{systemSpeech:number}}).__lessonFiveVoiceAudit);expect(audit.systemSpeech).toBe(0);
@@ -67,7 +68,7 @@ test('lesson 5 never substitutes system speech when Sulafat fails',async({page})
   test.setTimeout(35_000);await installStudioMocks(page);await routeStudioStatus(page);
   await page.route('**/api/narration',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'temporary studio failure'})}));
   await page.goto('/',{waitUntil:'domcontentloaded',timeout:10_000});await domClick(page.getByRole('button',{name:/Открыть урок 5:/}));
-  const narrator=page.locator('.voice-narrator > button').first();await domClick(narrator);await expect(narrator).toContainText('Повторить · AI',{timeout:5_000});
+  const narrator=page.locator('.voice-narrator > button').first();await domClick(narrator);await expect(narrator).toHaveClass(/has-error/,{timeout:5_000});
   let systemSpeech=await page.evaluate(()=>(window as unknown as {__lessonFiveVoiceAudit:{systemSpeech:number}}).__lessonFiveVoiceAudit.systemSpeech);expect(systemSpeech).toBe(0);
   await startLessonFromDom(page);await expect(page.locator('[data-stage-id="l5-story"]')).toBeVisible({timeout:5_000});
   const collapsed=page.locator('.cat-mentor-collapsed');if(await collapsed.isVisible().catch(()=>false))await domClick(collapsed);
