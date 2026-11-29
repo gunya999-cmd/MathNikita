@@ -112,7 +112,7 @@ test('lesson 6 desktop mandatory practice avoids mentor speculation and caches o
 test('lesson 6 desktop narrates all 6 practice stages from a warmed Sulafat clip',async({page})=>{
   test.setTimeout(70_000);const requests:NarrationRequest[]=[];await installVoiceMocks(page);await routeNarration(page,requests);await page.goto('/',{waitUntil:'domcontentloaded',timeout:10_000});
   for(const stage of mainPracticeStages){
-    requests.length=0;await setMainStage(page,stage.index);await page.reload({waitUntil:'domcontentloaded'});await openLessonSix(page);
+    requests.length=0;await setMainStage(page,stage.index);await page.evaluate(()=>localStorage.setItem('mathnikita-lesson-voice-enabled-v1','0'));await page.reload({waitUntil:'domcontentloaded'});await openLessonSix(page);
     const scope=page.locator(`[data-stage-id="${stage.id}"]`);await expect(scope).toBeVisible({timeout:6_000});const id=`lesson-06-stage-${stage.id}`;
     await expect.poll(()=>requests.filter(item=>item.id===id).length,{timeout:6_000}).toBe(1);const narration=requests.find(item=>item.id===id)!;expect(narration.version).toBe('ru-teacher-gemini-sulafat-v2');expect(narration.text.length).toBeGreaterThan(25);expect(narration.text).toContain(studioNarrationText(await scope.locator('.activity-area h3').innerText()));
     const narratorButton=page.locator('.voice-narrator > button').first();await expect(narratorButton).toHaveAttribute('aria-pressed','false');

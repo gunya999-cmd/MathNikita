@@ -16,6 +16,8 @@ async function installAudioMocks(page:Page){
     (window as unknown as {__practiceVoiceAudit:typeof audit}).__practiceVoiceAudit=audit;
     localStorage.setItem('mathnikita-voice-settings-v4',JSON.stringify({engine:'studio',voiceURI:'ru-enhanced',rate:.94}));
     localStorage.setItem('mathnikita-mentor-auto-guide','true');
+    localStorage.setItem('mathnikita-lesson-voice-enabled-v1','1');
+    localStorage.setItem('mathnikita-cat-voice-enabled-v1','1');
   });
 }
 async function routeStudio(page:Page,requests:NarrationRequest[]){
@@ -36,7 +38,9 @@ test('lesson 5 auto-narrates mandatory practice and Pythagoras voices contextual
   await page.reload({waitUntil:'domcontentloaded'});await domClick(page.getByRole('button',{name:/Открыть урок 5:/}));await domClick(page.locator('.lesson-opening-start'));
 
   const task9=page.locator('[data-practice-task="l5-master-9"]');await expect(task9).toBeVisible({timeout:5_000});
-  await expect(task9.locator('.extended-practice-voice')).toContainText('Автоозвучка практики · Sulafat');
+  await expect(task9.locator('.extended-practice-voice button')).toHaveAttribute('aria-pressed','true');
+  await expect(task9.locator('.extended-practice-voice')).toContainText('Sulafat');
+  await expect(task9.locator('.practice-pythagoras-head button')).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('.practice-pythagoras')).toBeVisible();await expect(page.locator('.cat-mentor-panel')).toBeHidden();
   await expect.poll(()=>requests.some(item=>item.id==='lesson-05-practice-l5-master-9'),{timeout:5_000}).toBe(true);
   await expect.poll(async()=>page.evaluate(()=>(window as unknown as {__practiceVoiceAudit:{audioPlays:number}}).__practiceVoiceAudit.audioPlays),{timeout:5_000}).toBeGreaterThan(0);
@@ -61,7 +65,7 @@ test('lesson 5 auto-narrates mandatory practice and Pythagoras voices contextual
   await domClick(task10.getByRole('button',{name:'Проверить'}));await expect(task10.locator('.extended-practice-feedback.is-wrong')).toBeVisible();
   const hint=(await task10.locator('.extended-practice-feedback.is-wrong span').textContent())?.trim()??'';expect(hint.length).toBeGreaterThan(20);
   const mentorMessage=task10.locator('.practice-pythagoras-message');await expect(mentorMessage).toContainText(hint);await expect(mentorMessage).not.toContainText('После 9 999 999 идёт 10 000 000');
-  await expect.poll(()=>requests.some(item=>item.id==='mentor-practice-5-l5-master-10-status'),{timeout:5_000}).toBe(true);
+  await expect.poll(()=>requests.some(item=>item.id==='mentor-practice-5-l5-master-10-status-wrong-1'),{timeout:5_000}).toBe(true);
   await expect.poll(async()=>page.evaluate(()=>(window as unknown as {__practiceVoiceAudit:{audioPlays:number}}).__practiceVoiceAudit.audioPlays),{timeout:5_000}).toBeGreaterThan(playsBeforeWrong);
   const audit=await page.evaluate(()=>(window as unknown as {__practiceVoiceAudit:{systemSpeech:number;audioPlays:number}}).__practiceVoiceAudit);expect(audit.systemSpeech).toBe(0);
 });
