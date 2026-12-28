@@ -43,6 +43,7 @@ function findNextLesson(snapshot:DashboardSnapshot){
   const active=[...snapshot.lessons].filter(row=>!row.completed&&row.sessions>0).sort((a,b)=>b.lessonNumber-a.lessonNumber)[0];
   const completed=snapshot.lessons.filter(row=>row.completed).map(row=>row.lessonNumber);
   const maxCompleted=completed.length?Math.max(...completed):0;
+  if(snapshot.lessons.some(row=>row.restored))return snapshot.lessons.find(row=>!row.completed)??snapshot.lessons[snapshot.lessons.length-1];
   if(active&&active.lessonNumber>=maxCompleted)return active;
   return snapshot.lessons.find(row=>row.lessonNumber===maxCompleted+1&&!row.completed)??snapshot.lessons.find(row=>!row.completed)??snapshot.lessons[snapshot.lessons.length-1];
 }
