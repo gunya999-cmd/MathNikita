@@ -49,7 +49,10 @@ test('restored progress survives a code login and the next lesson is 79, not the
   await login();
   await page.getByRole('button',{name:'Кабинет',exact:true}).click();
   await expect(page.getByText('78 из 175 пройдено').first()).toBeVisible();
-  await expect(page.getByRole('button',{name:'К уроку 79',exact:true})).toBeVisible();
+  const next=page.getByRole('region',{name:'Следующий урок'});
+  await expect(next.getByText('Урок 79',{exact:true})).toBeVisible();
+  await next.getByRole('button',{name:/Продолжить урок/}).click();
+  await expect.poll(()=>page.evaluate(k=>localStorage.getItem(k),selected)).toBe('79');
   await page.getByRole('button',{name:/Сменить ученика\. Сейчас Тест/}).click();
   await expect(page.getByRole('heading',{name:'Выбери свой профиль'})).toBeVisible();
   await page.evaluate(({key,value})=>{
