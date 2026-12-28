@@ -1,3 +1,4 @@
+import {isProtectedProgress,protectProgress} from '../src/cloudProgress';
 type D1ResultLike={meta?:{changes?:number};results?:unknown[]};
 type D1StatementLike={bind:(...values:unknown[])=>D1StatementLike;run:()=>Promise<D1ResultLike>;first:<T=Record<string,unknown>>()=>Promise<T|null>;all:<T=Record<string,unknown>>()=>Promise<{results:T[]}>};
 type D1DatabaseLike={prepare:(sql:string)=>D1StatementLike;batch:(statements:D1StatementLike[])=>Promise<D1ResultLike[]>};
@@ -165,6 +166,21 @@ async function sync(request:Request,db:D1DatabaseLike){
   const session=await sessionFor(request,db);if(!session)return json({error:'Unauthorized'},{status:401});const body=await parseJson<SyncBody>(request);if(!body)return json({error:'Invalid JSON'},{status:400});const baseRevision=Number(body.baseRevision);if(!Number.isInteger(baseRevision)||baseRevision<0)return json({error:'Invalid base revision'},{status:400});
   let changes:Record<string,string|null>;try{changes=validateEntries(body.changes,true)}catch(error){return json({error:error instanceof Error?error.message:'Invalid changes'},{status:413})}
   if(!Object.keys(changes).length)return snapshot(request,db);
+  // Older devices can still send a deletion or an obsolete whole snapshot.
+  const isClear=Object.values(changes).every(value=>value===null);
+  const protectedKeys=Object.keys(changes).filter(key=>isClear||isProtectedProgress(key));
+  const reconciled:Record<string,string>={};
+  if(protectedKeys.length){
+    const saved=await loadEntries(db,session.student_id);
+    for(const key of protectedKeys){
+      const previous=saved[key];
+      if(previous===undefined)continue;
+      const proposed=changes[key];
+      const next=proposed===null?previous:protectProgress(key,previous,proposed);
+      if(next!==proposed)reconciled[key]=next;
+      if(next===previous)delete changes[key];else changes[key]=next;
+    }
+  }
   const newRevision=baseRevision+1;const operationId=randomId();const now=new Date().toISOString();const statements:D1StatementLike[]=[db.prepare('UPDATE students SET progress_revision=?,last_sync_id=?,updated_at=? WHERE id=? AND progress_revision=?').bind(newRevision,operationId,now,session.student_id,baseRevision)];
   for(const[key,value]of Object.entries(changes)){
     if(value===null){statements.push(db.prepare('DELETE FROM student_progress WHERE student_id=? AND storage_key=? AND EXISTS(SELECT 1 FROM students WHERE id=? AND progress_revision=? AND last_sync_id=?)').bind(session.student_id,key,session.student_id,newRevision,operationId));continue}
@@ -172,7 +188,7 @@ async function sync(request:Request,db:D1DatabaseLike){
   }
   statements.push(db.prepare('INSERT INTO progress_history(student_id,revision,changed_keys,created_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM students WHERE id=? AND progress_revision=? AND last_sync_id=?)').bind(session.student_id,newRevision,Object.keys(changes).length,now,session.student_id,newRevision,operationId));
   const results=await db.batch(statements);if((results[0]?.meta?.changes??0)===0){const current=await db.prepare('SELECT progress_revision FROM students WHERE id=?').bind(session.student_id).first<{progress_revision:number}>();return json({error:'revision_conflict',revision:current?.progress_revision??session.progress_revision,entries:await loadEntries(db,session.student_id)},{status:409})}
-  return json({ok:true,revision:newRevision,updatedAt:now});
+  return json({ok:true,revision:newRevision,updatedAt:now,...(Object.keys(reconciled).length?{reconciled}: {})});
 }
 
 async function recover(request:Request,db:D1DatabaseLike,pepper:string){
@@ -196,3 +212,4 @@ export async function handleCloudProfiles(request:Request,env:CloudProfilesEnv){
   if(url.pathname==='/api/cloud/recover'&&request.method==='POST')return recover(request,env.DB,env.PROFILE_PIN_PEPPER);
   return json({error:'Not found'},{status:404});
 }
+
