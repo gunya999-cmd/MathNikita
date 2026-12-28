@@ -1,0 +1,43 @@
+name: Progress protection
+on:
+  pull_request:
+    paths:
+      - 'src/cloud*.ts'
+      - 'src/studentProfiles.ts'
+      - 'src/studentAnalytics.ts'
+      - 'src/*Dashboard*.tsx'
+      - 'worker/cloudProfiles.ts'
+      - 'tests/cloud-progress-restore.spec.ts'
+      - '.github/workflows/progress-protection.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  progress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Check worker and local D1
+        if: matrix.browser == 'chromium'
+        run: |
+          npm run build
+          npx -y wrangler@4.114.0 deploy --dry-run --outdir .wrangler-dry-run
+          node scripts/cloud-api-smoke.mjs
+      - name: Test login, stale progress and dashboard
+        run: |
+          if [ "${{ matrix.browser }}" = webkit ]; then
+            sed 's/browserName:.*,/browserName:"webkit",/' playwright.profile.config.ts > playwright.progress.config.ts
+          else
+            cp playwright.profile.config.ts playwright.progress.config.ts
+          fi
+          npx playwright test tests/cloud-progress-restore.spec.ts tests/cloud-student-ui.spec.ts tests/cloud-sync-races.spec.ts --config=playwright.progress.config.ts --workers=1
