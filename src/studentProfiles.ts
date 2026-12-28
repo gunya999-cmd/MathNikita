@@ -1,3 +1,4 @@
+import {mergeProgress} from './cloudProgress';
 export type StudentCloudLink = {
   studentCode: string;
   token: string;
@@ -201,9 +202,10 @@ export function getCurrentStudentStorageSnapshot() {
 
 export function replaceActiveStudentStorage(profileId: string, storage: Record<string, string>) {
   if (workspaceOwnerId() !== profileId) throw new Error('Нельзя заменить данные неактивного ученика.');
-  clearLiveStudentStorage();
-  Object.entries(storage).forEach(([key, value]) => localStorage.setItem(key, value));
+  const before=collectLiveStudentStorage();
   saveProfileStorage(profileId, storage);
+  Object.entries(storage).forEach(([key, value]) => {if(isStudentDataKey(key)&&before[key]!==value)localStorage.setItem(key, value)});
+  Object.keys(before).forEach(key=>{if(!(key in storage))localStorage.removeItem(key)});
 }
 
 export function getCloudBaseline(profileId: string) {
@@ -239,7 +241,10 @@ export function saveCurrentStudentWorkspace() {
   if (!ownerId) return;
   const profileExists = loadRegistry().profiles.some(profile => profile.id === ownerId);
   if (!profileExists) return;
-  saveProfileStorage(ownerId, collectLiveStudentStorage());
+  const live=collectLiveStudentStorage();
+  const saved=loadProfileStorage(ownerId);
+  if(!Object.keys(live).length&&Object.keys(saved).length)return;
+  saveProfileStorage(ownerId,live);
 }
 
 export async function createStudentProfile(nameInput: string, pin: string, adoptExistingProgress: boolean) {
@@ -295,9 +300,10 @@ export async function importCloudStudentProfile(input:{id:string;name:string;stu
       cloud: { studentCode: input.studentCode, token: input.token, revision: input.revision, linkedAt: profile.cloud?.linkedAt ?? now, lastSyncedAt: now },
     } : profile);
     saveRegistry(registry);
-    saveProfileStorage(linked.id, input.entries);
+    const local=workspaceOwnerId()===linked.id?collectLiveStudentStorage():loadProfileStorage(linked.id);
+    const merged=mergeProgress(input.entries,local,getCloudBaseline(linked.id));
     activateWorkspace(linked.id);
-    replaceActiveStudentStorage(linked.id, input.entries);
+    replaceActiveStudentStorage(linked.id,merged);
     return getStudentProfile(linked.id)!;
   }
   if (registry.profiles.some(profile => profile.id === input.id)) throw new Error('Этот облачный профиль уже связан с другим локальным учеником.');
@@ -346,3 +352,4 @@ export function backupStudentProfileOnPageHide() {
     // The live workspace remains intact even if a best-effort backup cannot be written.
   }
 }
+
