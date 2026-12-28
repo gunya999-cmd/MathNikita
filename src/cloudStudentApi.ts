@@ -1,7 +1,7 @@
 export type CloudStudentIdentity={id:string;name:string;code:string};
 export type CloudAuthResponse={ok:true;student:CloudStudentIdentity;token:string;revision:number;entries:Record<string,string>;recoveryCode?:string;resumed?:boolean};
 export type CloudSnapshotResponse={ok:true;student:CloudStudentIdentity;revision:number;entries:Record<string,string>};
-export type CloudSyncResponse={ok:true;revision:number;updatedAt:string};
+export type CloudSyncResponse={ok:true;revision:number;updatedAt:string;reconciled?:Record<string,string>};
 export type CloudConflictResponse={error:'revision_conflict';revision:number;entries:Record<string,string>};
 
 type ApiErrorPayload={error?:string;retryAfterSeconds?:number;[key:string]:unknown};
@@ -51,3 +51,4 @@ export async function pushCloudChanges(token:string,baseRevision:number,changes:
   try{return await requestJson<CloudSyncResponse>('/api/cloud/sync',{method:'POST',headers:{authorization:`Bearer ${token}`},body:JSON.stringify({baseRevision,changes})})}
   catch(error){if(error instanceof CloudStudentApiError&&error.status===409&&error.payload.error==='revision_conflict')return error.payload as CloudConflictResponse;throw error}
 }
+
